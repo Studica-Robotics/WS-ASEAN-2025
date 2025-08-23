@@ -110,7 +110,7 @@ public class Lidar360 extends SubsystemBase {
             this.reactivitySmallAngle = 1;
         }
         else if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.KiwiDrive) {
-            this.maxXDist = 0.4;
+            this.maxXDist = 0.45;
             this.maxYDist = 1.5;
             this.CGtoLidar = 0.19;
             this.robotWidth = 0.4;
@@ -327,7 +327,167 @@ public class Lidar360 extends SubsystemBase {
         boolean debug = false;
 
         double[] sendback = new double[2];
-       
+        List<List<Integer>> freeSegments = new ArrayList<>();
+        List<Integer> currentSegment = new ArrayList<>();
+        // double robotWidth = 0.46;
+
+        double[] lidarReadings = lidarScanWOffset(0, 0);
+        // double[] lidarReadings = lidarScan();
+
+        // lidarReadings = noiseFilter(lidarReadings);
+        //? ======================== Current way to filter noise =============================
+        int numZeros = countZeros(lidarReadings);
+
+        // Hopes this helps filter out noise in the lidar where lidar picks up something when there is nothing.
+        if (Double.valueOf(numZeros)/Double.valueOf(lidarReadings.length) > 0.99) {
+            for (int i = 0; i < lidarReadings.length; i++) {
+                lidarReadings[i] = 0;
+            }
+        }
+        //? =================================================================================
+    
+        // Filters out segments that are valid (Wider than robot's width)
+        for (int i = 0; i < lidarReadings.length; i++) {
+            if (lidarReadings[i] == 0) { // 0 represents free space
+                currentSegment.add(i);
+            } else {
+                // System.out.println(currentSegment.size());
+                if (!currentSegment.isEmpty() && currentSegment.size() > 6) { 
+                    int previousIndex = currentSegment.get(0) - 1;
+                    int afterIndex = i;
+
+                    if (previousIndex == -1 || afterIndex == lidarReadings.length) {
+                        freeSegments.add(new ArrayList<>(currentSegment));
+                    }
+
+                    else if (previousIndex >= 0 && afterIndex < lidarReadings.length) {
+                        double previousDist = lidarReadings[previousIndex];
+                        double nextDist = lidarReadings[afterIndex];
+                        double distance = Math.sqrt(previousDist * previousDist + nextDist * nextDist - 2*previousDist*nextDist*Math.cos(Math.toRadians(afterIndex - previousIndex)));
+                        if (distance >= robotWidth) {
+                            freeSegments.add(new ArrayList<>(currentSegment));
+                        }
+                        // else {
+                        //     System.out.println("Filtered Segment :" + currentSegment.toString());
+                        //     System.out.println("previousDist:" + previousDist);
+                        //     System.out.println("nextDist:" + nextDist);
+                        //     System.out.println("Distance between:" + distance);
+                        // }
+
+                        // Prints out the width between obstacles
+                        if (debug){ 
+                            System.out.println("previousDist:" + previousDist);
+                            System.out.println("nextDist:" + nextDist);
+                            System.out.println("Distance between:" + distance);
+                        }
+                    }
+                    currentSegment.clear();
+                }
+                currentSegment.clear();
+            }
+        }
+    
+        // Add the last segment if it exists
+        if (!currentSegment.isEmpty() && currentSegment.size()>6) {
+            freeSegments.add(currentSegment);
+        }
+
+        if (freeSegments.isEmpty()) {
+            sendback[0] = 0;
+            sendback[1] = 1;
+            System.out.println("ERROR: No free segments?");
+            return sendback; 
+        }
+
+        // if (true) {
+        //     System.out.println("Free Segments:");
+        //     for (int i = 0; i < freeSegments.size(); i++) {
+        //         System.out.println("Segment " + (i + 1) + ": " + freeSegments.get(i));
+        //     }
+        //     // System.out.println("Best Segment :" + bestSegment.toString());
+        // }
+
+
+        // Converts the segments of lidar angles to angles relative to the robot.
+        freeSegments = convertLidarAngletoRobotAngle(freeSegments);
+
+        // Find the widest segment
+        List<Integer> bestSegment = findbestgap(freeSegments, (int) Math.toDegrees(target)); 
+        // List<Integer> bestSegment = findbestgap(freeSegments, (int) target); 
+
+
+        // Prints out all free segments & chosen segment
+        if (debug) {
+            System.out.println("Free Segments:");
+            for (int i = 0; i < freeSegments.size(); i++) {
+                System.out.println("Segment " + (i + 1) + ": " + freeSegments.get(i));
+            }
+            System.out.println("Best Segment :" + bestSegment.toString());
+        }
+
+        // System.out.println("Target Angle: " + Math.toDegrees(target));
+        
+        
+        // Indicate no free space found
+        if (bestSegment.isEmpty()) {
+            sendback[0] = 0;
+            sendback[1] = 1;
+            return sendback; 
+        }
+
+        // System.out.println("Best Segment :" + bestSegment.toString());
+        // Gets median heading
+        double heading = Math.toRadians(findMedian(bestSegment)); //!normalforupright
+        // double heading;
+        // if (Constants.lidar.lidarUpRight) {
+        //     heading = Math.toRadians(findMedian(bestSegment)); //!normalforupright  
+        // }
+        // else {
+        //     heading = -Math.toRadians(findMedian(bestSegment)); //!normalforupright
+        // }
+
+        long currentTime = System.currentTimeMillis(); // Get current time in ms
+
+        if (Math.abs(bestSegment.size() - lidarReadings.length) < 15) {
+            if (currentState == State.AVOIDING) {
+                currentState = State.GOAL_SEEKING;
+                stateSwitchTime = currentTime; // Start grace period now
+            }
+        } else {
+            currentState = State.AVOIDING;
+            prevHeading = heading;
+            stateSwitchTime = 0; // Reset time
+        }
+        // System.out.println("Currentstate: " + currentState);
+        switch (currentState) {
+            case GOAL_SEEKING:
+                if (currentTime - stateSwitchTime < GRACE_PERIOD_MS) {
+                    // Still in grace period: continue using prev heading
+                    sendback[0] = prevHeading;
+                    // System.out.println("In grace period");
+                } else {
+                    // Grace period over: use target heading
+                    // System.out.println("target: " + target);
+                    // System.out.println("Goal Seeking");
+
+                    if (Math.abs(target) >= Math.toRadians(90)) {
+                        sendback[0] = target * reactivityBigAngle;
+                        // sendback[0] = target * 1;
+
+                    } else {
+                        sendback[0] = target * reactivitySmallAngle;
+                    }
+                }
+                break;
+        
+            case AVOIDING:
+            default:
+                // System.out.println("heading: " + heading);
+                // System.out.println("Avoiding");
+
+                sendback[0] = heading;
+                break;
+        }
         return sendback;
     }
 

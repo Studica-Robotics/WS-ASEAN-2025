@@ -59,10 +59,16 @@ public class DriveTrain extends SubsystemBase
         //! May need to change
 
         if (Constants.CURRENTROBOT != Constants.ROBOTTYPE.KiwiDrive) {
-
+            frontRightMotor.setInverted(true);
+            frontLeftMotor.setInverted(false);
+            backLeftMotor.setInverted(false);
+            backRightMotor.setInverted(true);
         }
         else {
-
+            frontRightMotor.setInverted(true);
+            frontLeftMotor.setInverted(true);
+            backLeftMotor.setInverted(true);
+            backRightMotor.setInverted(true);
         }
 
         imu = new AHRS(SPI.Port.kMXP);
@@ -149,13 +155,83 @@ public class DriveTrain extends SubsystemBase
         desiredMotorVel[3] = backRight;
     }
 
+    // Used for 2 wheel, 4 wheel, 6 wheel
+    public void fourWheelControl(double vX, double vTH) {
+        desiredMotorVel[0] = vX-vTH;
+        desiredMotorVel[1] = vX+vTH;
+        desiredMotorVel[2] = vX-vTH;
+        desiredMotorVel[3] = vX+vTH;
+    }
+
+    //! Old mecanum & x drive code
+    public void mecanumMotorControl(double vX, double vY, double vTH, double headingRadians) {
+        double cosA = Math.cos(headingRadians);
+        double sinA = Math.sin(headingRadians);
+        double robotVX = vX * cosA + vY * sinA;
+        double robotVY = -vX * sinA + vY * cosA;
+
+        double denomantor = Math.max(Math.abs(robotVX) + Math.abs(robotVY) + Math.abs(vTH), 1.0);
+        desiredMotorVel[0] = robotVX - robotVY - vTH / denomantor; // Front-left
+        desiredMotorVel[1] = robotVX + robotVY + vTH / denomantor; // Front-right
+        desiredMotorVel[2] = robotVX + robotVY - vTH / denomantor; // Back-left
+        desiredMotorVel[3] = robotVX - robotVY + vTH / denomantor; // Back-right
+    }
+
+    //! New mecanum & x drive code
+    public void newMecanumMotorControl(double vX, double vY, double vTH, double headingRadians) {
+        double cosA = Math.cos(headingRadians);
+        double sinA = Math.sin(headingRadians);
+        double robotVX = vX * cosA + vY * sinA;
+        double robotVY = -vX * sinA + vY * cosA;
+    
+        // Standard mecanum kinematics
+        double fl = robotVX - robotVY - vTH;  // Front-left
+        double fr = robotVX + robotVY + vTH;  // Front-right
+        double bl = robotVX + robotVY - vTH;  // Back-left
+        double br = robotVX - robotVY + vTH;  // Back-right
+    
+        // Normalize so no wheel power exceeds 1.0
+        double max = Math.max(Math.abs(fl), Math.max(Math.abs(fr), Math.max(Math.abs(bl), Math.abs(br))));
+        if (max > 1.0) {
+            fl /= max;
+            fr /= max;
+            bl /= max;
+            br /= max;
+        }
+    
+        desiredMotorVel[0] = fl;
+        desiredMotorVel[1] = fr;
+        desiredMotorVel[2] = bl;
+        desiredMotorVel[3] = br;
+    }
 
     public void newKiwiMotorControl(double vX, double vY, double vTH, double headingRadians) {
+        // double ROBOT_RADIUS = 0.22;
+        // double v0 = (vX * Math.cos(Math.toRadians(30.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(30.0) + headingRadians)) + (vTH * ROBOT_RADIUS / 3.0);
+        // double v1 = (vX * Math.cos(Math.toRadians(150.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(150.0) + headingRadians)) + (vTH * ROBOT_RADIUS / 3.0);
+        // double v2 = (vX * Math.cos(Math.toRadians(270.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(270.0) + headingRadians)) +  (vTH * ROBOT_RADIUS / 3.0);
 
+
+        double v0 = (vX * Math.cos(Math.toRadians(30.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(30.0) + headingRadians)) + vTH;
+        double v1 = (vX * Math.cos(Math.toRadians(150.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(150.0) + headingRadians)) + vTH;
+        double v2 = (vX * Math.cos(Math.toRadians(270.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(270.0) + headingRadians)) +  vTH;
+        
+        desiredMotorVel[0] = v1;
+        desiredMotorVel[1] = v0;
+        desiredMotorVel[2] = v2;
+        
     }
 
     public void kiwiMotorControl(double vX, double vY, double vTH, double headingRadians) {
-
+        double ROBOT_RADIUS = 0.22;
+        double v0 = (vX * Math.cos(Math.toRadians(30.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(30.0) + headingRadians)) + (vTH * ROBOT_RADIUS / 3.0);
+        double v1 = (vX * Math.cos(Math.toRadians(150.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(150.0) + headingRadians)) + (vTH * ROBOT_RADIUS / 3.0);
+        double v2 = (vX * Math.cos(Math.toRadians(270.0) + headingRadians)) + (vY * Math.sin(Math.toRadians(270.0) + headingRadians)) +  (vTH * ROBOT_RADIUS / 3.0);
+        
+        desiredMotorVel[0] = v1;
+        desiredMotorVel[1] = v0;
+        desiredMotorVel[2] = v2;
+        
     }
 
     public Pose2d getPose() {

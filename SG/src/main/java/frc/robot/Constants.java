@@ -54,18 +54,39 @@ public final class Constants
     //! TEMPOOP
     public static final int FRONT_LEFT_MOTOR        = 1; //! Left
     public static final int FRONT_RIGHT_MOTOR       = 3; //! Right
-    public static final int BACK_LEFT_MOTOR         = 2; //! Back
-    public static final int BACK_RIGHT_MOTOR        = 0; //! Unused motor
+    public static final int BACK_LEFT_MOTOR         = 0; //! Back
+    public static final int BACK_RIGHT_MOTOR        = 2; //! Unused motor
 
 
     public static final class lidar
     {
-       
+        /**
+         * Top data USB 2.0 port of VMX = Lidar.Port.kUSB1
+         * Bottom data USB 2.0 port of VMX = Lidar.Port.kUSB2
+         */
+        public static final Port lidarPort = Lidar.Port.kUSB2;
+
+        public static final boolean lidarUpRight = true;
+
+        public static final int startAngle = 290; // 200
+        public static final int endAngle = 70; // 340
+
+        // public static final int startAngle = 290;
+        // public static final int endAngle = 70;
+
+        //! Remember this has to be edited when start and end angles change
+        public static final int range = 140;
     }
 
     public static final class controlPanel
     {
 
+        public static final int STARTBUTTON = 10;
+        public static final int STOPBUTTON = 11;
+        // public static final int RESETBUTTON = 4;
+
+        public static final int RUNNING_LED = 20;
+        public static final int STOPPED_LED = 21;
 
     }
 

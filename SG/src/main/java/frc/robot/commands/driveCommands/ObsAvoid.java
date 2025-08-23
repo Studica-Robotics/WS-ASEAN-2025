@@ -88,7 +88,7 @@ public class ObsAvoid extends CommandBase {
             this.forwardSpd = 0.25;
         }
         else if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.KiwiDrive) {
-            this.reactivity = 0.85;
+            this.reactivity = 0.8;
             this.forwardSpd = 0.35;
         }
 
@@ -145,7 +145,38 @@ public class ObsAvoid extends CommandBase {
                 break;
 
             case ObsAvoidance:
+                angle = 0; 
 
+                deltaX = setpoints.x;
+                deltaY = setpoints.y;
+                rotation = normaliseAngle(Math.atan2(deltaY, deltaX) - drivetrain.getYaw(false));
+                
+                double[] lidarfreespace = lidar.findFreeSpace1(rotation);
+                angle = lidarfreespace[0];
+                status = lidarfreespace[1]; //0 normal, 1 deadend or error.
+
+                // System.out.println(Math.toDegrees(angle));
+
+                if (status == 1) {
+                    velocity.x = 0; velocity.y = 0; velocity.th = 0;
+                    state = OD.StuckPID;
+                    break;
+                }
+
+                velocity.gyroAngle = 0.0;
+                velocity.x = filterX.calculate( Math.max(Math.min(forwardSpd, forwardSpd * Math.exp(-0.02 * Math.abs(angle))), 0.1));
+
+                // velocity.x = filterX.calculate( Math.max(Math.min(0.3, 0.48 * Math.exp(-0.6 * Math.abs(angle))), 0.15));
+                // velocity.x = filterX.calculate( Math.max(Math.min(0.45, 0.48 * Math.exp(-0.6 * Math.abs(angle))), 0.25));
+
+                // velocity.x = filterX.calculate( Math.max(Math.min(0.45, 1*(0.4 * Math.exp(-0.1 * Math.abs(angle)))), 0.25));
+                velocity.y = 0;
+                velocity.th = filterTH.calculate(angle * reactivity);
+
+                if (start) {
+                    velocity.x =  velocity.y = velocity.th = 0;
+                    start = false;
+                }
                 break;
 
             case StuckPID:
@@ -193,8 +224,13 @@ public class ObsAvoid extends CommandBase {
 
         }
 
-
-        if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.KiwiDrive) {
+        if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.FourWheel || Constants.CURRENTROBOT == Constants.ROBOTTYPE.TwoWheel || Constants.CURRENTROBOT == Constants.ROBOTTYPE.SixWheel) {
+            drivetrain.fourWheelControl(velocity.x, velocity.th);
+        }
+        else if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.Mecanum || Constants.CURRENTROBOT == Constants.ROBOTTYPE.XDrive) {
+            drivetrain.newMecanumMotorControl(velocity.x, velocity.y, velocity.th, 0);
+        }
+        else if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.KiwiDrive) {
             drivetrain.newKiwiMotorControl(velocity.x, velocity.y, velocity.th, 0);
         }
         

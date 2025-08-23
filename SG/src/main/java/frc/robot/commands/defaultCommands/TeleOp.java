@@ -74,7 +74,14 @@ public class TeleOp extends CommandBase {
         // System.out.println("VTH: " + cmd_vel[2]);
         // drivetrain.setMotorsSpeed(cmd_vel[0]+cmd_vel[1], cmd_vel[0]-cmd_vel[1], cmd_vel[0]+cmd_vel[1], cmd_vel[0]-cmd_vel[1]);
         
-        if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.KiwiDrive) {
+        //!
+        if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.FourWheel || Constants.CURRENTROBOT == Constants.ROBOTTYPE.TwoWheel || Constants.CURRENTROBOT == Constants.ROBOTTYPE.SixWheel) {
+            drivetrain.fourWheelControl(cmd_vel[0], cmd_vel[2]);
+        }
+        else if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.Mecanum || Constants.CURRENTROBOT == Constants.ROBOTTYPE.XDrive) {
+            drivetrain.newMecanumMotorControl(cmd_vel[0], cmd_vel[1], cmd_vel[2], heading);
+        }
+        else if (Constants.CURRENTROBOT == Constants.ROBOTTYPE.KiwiDrive) {
             drivetrain.kiwiMotorControl(cmd_vel[0], cmd_vel[1], cmd_vel[2] * 2 * Math.PI, heading);
             // drivetrain.kiwiMotorControl(cmd_vel[0], cmd_vel[1], cmd_vel[2], heading);
         }
